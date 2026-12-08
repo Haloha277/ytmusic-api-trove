@@ -1,14 +1,18 @@
 {
-  "name": "yt-search-api",
+  "name": "ytplay-api",
   "version": "1.0.0",
-  "description": "API YouTube Search untuk Trove",
+  "description": "YouTube music search API for Trove",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=20"
   },
   "dependencies": {
     "cors": "^2.8.5",
-    "express": "^4.18.2",
-    "yt-search": "^2.12.1"
+    "express": "^4.21.2",
+    "yt-search": "^2.13.1"
   }
 }
