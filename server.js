@@ -4,7 +4,6 @@ const YTMusic = require('ytmusic-advanced');
 
 const app = express();
 app.use(cors());
-const client = new YTMusic();
 
 // Endpoint Pencarian Lagu
 app.get('/api/search', async (req, res) => {
@@ -12,9 +11,10 @@ app.get('/api/search', async (req, res) => {
     if (!query) return res.status(400).json({ error: 'Parameter q wajib diisi' });
 
     try {
+        // Initialize on demand rather than during serverless function startup.
+        const client = new YTMusic();
         const results = await client.search(query);
-        
-        // Filter hanya lagu (SONG) dan format data agar rapi
+
         const songs = results
             .filter(item => item.type === 'SONG')
             .map(song => ({
@@ -23,7 +23,7 @@ app.get('/api/search', async (req, res) => {
                 artist: song.artist.name,
                 thumbnail: song.thumbnails?.[0]?.url || ''
             }));
-        
+
         res.json({ success: true, data: songs });
     } catch (error) {
         res.status(500).json({ success: false, error: error.message });
@@ -36,12 +36,13 @@ app.get('/api/audio', async (req, res) => {
     if (!videoId) return res.status(400).json({ error: 'Parameter id wajib diisi' });
 
     try {
+        const client = new YTMusic();
         const audioUrl = await client.getAudioURL(videoId);
         res.json({ success: true, url: audioUrl });
     } catch (error) {
-        res.status(500).json({ success: false, error: 'Gagal mengekstrak audio' });
+        res.status(500).json({ success: false, error: 'Gagal mengekstrak audio: ' + error.message });
     }
 });
 
-// Wajib untuk Vercel
+// Vercel Node.js function handler
 module.exports = app;
