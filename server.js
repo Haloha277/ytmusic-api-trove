@@ -8,21 +8,28 @@ app.use(cors({ origin: '*', optionsSuccessStatus: 200 }));
 const ok = (res, data) => res.json({ success: true, data });
 const fail = (res, code, msg) => res.status(code).json({ success: false, error: msg });
 
-let ytmusic; // Variabel global untuk menyimpan instance
+let ytmusic;
+let isInitialized = false;
 
-// Inisialisasi YTMusic sekali saat server mulai
-// Jika kamu punya cookie, bisa dimasukkan di sini: { cookies: "..." }
 const initYTMusic = async () => {
     if (!ytmusic) {
         ytmusic = new YTMusic();
-        await ytmusic.initialize();
-        console.log('✅ YTMusic API berhasil diinisialisasi');
+        // 🔴 GANTI DENGAN COOKIE ASLI DARI BROWSER 🔴
+        const YT_COOKIES = process.env.YT_COOKIES || "SID=...; SAPISID=...; __Secure-3PAPISID=...";
+        
+        try {
+            await ytmusic.initialize({ cookies: YT_COOKIES });
+            isInitialized = true;
+            console.log('✅ YTMusic API berhasil diinisialisasi dengan cookies');
+        } catch (initError) {
+            console.error('❌ Gagal inisialisasi YTMusic:', initError.message);
+            // Jangan set isInitialized = true jika gagal
+            throw new Error('Gagal terhubung ke YouTube Music. Periksa cookies.');
+        }
     }
     return ytmusic;
 };
 
-// Endpoint Pencarian (Path: /api/ytmusic/search)
-// Pastikan kamu mengakses URL yang sesuai dengan path ini!
 app.get('/api/ytmusic/search', async (req, res) => {
     const { query, limit } = req.query;
     if (!query) return fail(res, 400, 'Parameter query wajib diisi');
@@ -30,14 +37,15 @@ app.get('/api/ytmusic/search', async (req, res) => {
     const maxResults = Math.min(parseInt(limit) || 10, 20);
 
     try {
-        const yt = await initYTMusic(); // Pastikan inisialisasi
-        const results = await yt.searchSongs(query); // Gunakan searchSongs untuk musik
+        const yt = await initYTMusic();
+        // Gunakan searchSongs untuk hasil yang lebih terfilter
+        const results = await yt.searchSongs(query, { limit: maxResults }); 
 
         if (!results || results.length === 0) {
             return fail(res, 404, 'Lagu tidak ditemukan');
         }
 
-        const songs = results.slice(0, maxResults).map(song => ({
+        const songs = results.map(song => ({
             videoId: song.videoId,
             title: song.name,
             artist: song.artist.name,
@@ -49,25 +57,27 @@ app.get('/api/ytmusic/search', async (req, res) => {
         ok(res, { query, count: songs.length, songs });
     } catch (error) {
         console.error('YTMusic Search Error:', error);
-        fail(res, 500, 'Gagal mencari lagu. Coba lagi.');
+        // Tampilkan pesan error yang lebih informatif ke frontend
+        fail(res, 500, error.message.includes('cookies') 
+            ? 'API membutuhkan cookies yang valid. Periksa konfigurasi server.' 
+            : 'Gagal mencari lagu. YouTube mungkin memblokir permintaan.');
     }
 });
 
-// Endpoint Root (Info)
+// Endpoint Root
 app.get('/', (req, res) => {
     res.json({
         success: true,
         name: 'YouTube Music Search API',
+        status: isInitialized ? 'ready' : 'needs_initialization',
         endpoints: [
             { path: '/api/ytmusic/search', param: '?query=never+gonna+give+you+up&limit=10', desc: 'Cari lagu di YouTube Music' }
         ]
     });
 });
 
-// 404 Handler
 app.use((req, res) => fail(res, 404, 'Endpoint tidak ditemukan'));
 
-// Run (localhost)
 const PORT = process.env.PORT || 3000;
 if (process.env.NODE_ENV !== 'production') {
     app.listen(PORT, () => console.log(`YTMusic API on http://localhost:${PORT}`));
