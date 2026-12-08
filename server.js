@@ -1,59 +1,56 @@
-import express from 'express';
-import cors from 'cors';
-import { Innertube } from 'youtubei.js';
+const express = require('express');
+const cors = require('cors');
+const yts = require('yt-search');
 
 const app = express();
-app.use(cors());
+app.use(cors({ origin: '*', optionsSuccessStatus: 200 }));
 
-// Inisialisasi Innertube (bisa di-cache di luar handler agar tidak init berulang)
-let youtubeClient = null;
-const getClient = async () => {
-    if (!youtubeClient) {
-        youtubeClient = await Innertube.create();
-    }
-    return youtubeClient;
-};
+const ok = (res, data) => res.json({ success: true, data });
+const fail = (res, code, msg) => res.status(code).json({ success: false, error: msg });
 
-app.get('/api/search', async (req, res) => {
-    const query = req.query.q;
-    if (!query) return res.status(400).json({ error: 'Parameter q wajib diisi' });
+app.get('/api/yt/search', async (req, res) => {
+    const { query, limit } = req.query;
+    if (!query) return fail(res, 400, 'Parameter query wajib diisi');
+
+    const maxResults = Math.min(parseInt(limit) || 10, 20);
 
     try {
-        const youtube = await getClient();
-        // Gunakan .music.search() untuk hasil dari YouTube Music
-        const searchResults = await youtube.music.search(query, { type: 'song' });
-        
-        // Parsing hasil (struktur youtubei.js sedikit berbeda)
-        const songs = (searchResults.songs || []).map(song => ({
-            videoId: song.id,
-            title: song.title,
-            artist: song.artists?.map(a => a.name).join(', ') || 'Unknown',
-            thumbnail: song.thumbnails?.[0]?.url || ''
+        const r = await yts(query);
+        const videos = r.videos.slice(0, maxResults).map(v => ({
+            videoId: v.videoId,
+            title: v.title,
+            thumbnail: v.thumbnail,
+            duration: v.timestamp,
+            views: v.views,
+            author: v.author.name,
+            url: v.url
         }));
-        
-        res.json({ success: true, data: songs });
+
+        if (videos.length === 0) {
+            return fail(res, 404, 'Video tidak ditemukan');
+        }
+
+        ok(res, { query, count: videos.length, videos });
     } catch (error) {
-        console.error('Search error:', error);
-        res.status(500).json({ success: false, error: error.message });
+        console.error('YT Search Error:', error.message);
+        fail(res, 500, 'Gagal mencari video. Coba lagi.');
     }
 });
 
-app.get('/api/audio', async (req, res) => {
-    const videoId = req.query.id;
-    if (!videoId) return res.status(400).json({ error: 'Parameter id wajib diisi' });
-
-    try {
-        const youtube = await getClient();
-        // Ambil info video, lalu pilih format audio
-        const info = await youtube.getInfo(videoId);
-        const audioFormat = info.chooseFormat({ type: 'audio', quality: 'best' });
-        
-        // youtubei.js mengembalikan URL yang sudah di-decipher
-        res.json({ success: true, url: audioFormat.decipher(youtube.session.player) });
-    } catch (error) {
-        console.error('Audio error:', error);
-        res.status(500).json({ success: false, error: 'Gagal mengekstrak audio: ' + error.message });
-    }
+app.get('/', (req, res) => {
+    res.json({
+        success: true,
+        name: 'YouTube Search API',
+        endpoints: [
+            { path: '/api/yt/search', param: '?query=lagu&limit=10', desc: 'Cari video YouTube' }
+        ]
+    });
 });
 
-export default app;
+app.use((req, res) => fail(res, 404, 'Endpoint tidak ditemukan'));
+
+const PORT = process.env.PORT || 3000;
+if (process.env.NODE_ENV !== 'production') {
+    app.listen(PORT, () => console.log(`YT Search API on ${PORT}`));
+}
+module.exports = app;
