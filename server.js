@@ -13,6 +13,7 @@ app.get('/api/search', async (req, res) => {
 
     try {
         const results = await client.search(query);
+        
         // Filter hanya lagu (SONG) dan format data agar rapi
         const songs = results
             .filter(item => item.type === 'SONG')
@@ -41,12 +42,6 @@ app.get('/api/audio', async (req, res) => {
         res.status(500).json({ success: false, error: 'Gagal mengekstrak audio' });
     }
 });
-
-// Untuk testing lokal (tidak perlu di Vercel)
-if (process.env.NODE_ENV !== 'production') {
-    const PORT = 3000;
-    app.listen(PORT, () => console.log(`API berjalan di http://localhost:${PORT}`));
-}
 
 // Wajib untuk Vercel
 module.exports = app;
