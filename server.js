@@ -1,6 +1,9 @@
+const ytmusicModule = require('ytmusic-advanced');
+// Kadang class-nya ada di properti .default, kadang di properti .YTMusic
+const YTMusic = ytmusicModule.default || ytmusicModule.YTMusic || ytmusicModule;
+
 const express = require('express');
 const cors = require('cors');
-const YTMusic = require('ytmusic-advanced');
 
 const app = express();
 app.use(cors());

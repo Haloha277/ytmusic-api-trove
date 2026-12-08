@@ -1,7 +1,6 @@
 {
   "name": "ytmusic-api-trove",
   "version": "1.0.0",
-  "description": "API YouTube Music untuk Trove",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
@@ -9,7 +8,7 @@
   "dependencies": {
     "cors": "^2.8.5",
     "express": "^4.18.2",
-    "ytmusic-advanced": "^2.1.0"
+    "ytmusic-advanced": "2.1.0"
   },
   "engines": {
     "node": "20.x"
